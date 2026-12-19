@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,7 +37,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import rss.reader.translation.ricky.data.db.FeedWithUnread
 import rss.reader.translation.ricky.ui.components.Hairline
-import rss.reader.translation.ricky.ui.components.Masthead
 
 /** 首页：订阅栏目列表（报纸"版面"风格）。 */
 @Composable
@@ -62,25 +62,25 @@ fun FeedListScreen(
 
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
         Column(Modifier.fillMaxSize().padding(innerPadding)) {
+            // 报纸报名：左上角宋体"译报"，右侧操作按钮（无横幅、无栏目标签）
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "栏目",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
+                    "译报",
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.onBackground
                 )
+                Spacer(Modifier.weight(1f))
                 TextButton(onClick = vm::refreshAll, enabled = !busy) {
                     Text(if (busy) "更新中…" else "刷新全部")
                 }
                 TextButton(onClick = onOpenSettings) { Text("设置") }
             }
-
-            Masthead(subtitle = "段落翻译 · 外文资讯简报")
+            Hairline()
 
             val totalUnread = feeds.sumOf { it.unread }
             ColumnEntry(
