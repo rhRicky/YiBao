@@ -13,7 +13,6 @@ import rss.reader.translation.ricky.core.ServiceLocator
 import rss.reader.translation.ricky.data.db.AiConfigEntity
 import rss.reader.translation.ricky.data.db.FeedWithUnread
 import rss.reader.translation.ricky.data.feed.Opml
-import rss.reader.translation.ricky.data.translate.AiTranslateEngine
 
 class SettingsViewModel : ViewModel() {
 
@@ -29,7 +28,7 @@ class SettingsViewModel : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val defaultEngineId: StateFlow<String> = prefs.defaultEngineId
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "google")
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -52,13 +51,8 @@ class SettingsViewModel : ViewModel() {
             _busy.value = true
             runCatching {
                 require(config.name.isNotBlank()) { "请填写名称" }
-                if (config.protocol == AiTranslateEngine.PROTOCOL_GOOGLE_V2) {
-                    // Google 官方接口：只需 API Key，Base URL 与模型名留空
-                    require(config.apiKey.isNotBlank()) { "请填写 Google API Key" }
-                } else {
-                    require(config.baseUrl.isNotBlank()) { "请填写 Base URL" }
-                    require(config.model.isNotBlank()) { "请填写模型名" }
-                }
+                require(config.baseUrl.isNotBlank()) { "请填写 Base URL" }
+                require(config.model.isNotBlank()) { "请填写模型名" }
                 if (config.id == 0L) aiConfigDao.insert(config) else aiConfigDao.update(config)
             }.onSuccess { onDone(true, null) }
                 .onFailure { onDone(false, it.message) }

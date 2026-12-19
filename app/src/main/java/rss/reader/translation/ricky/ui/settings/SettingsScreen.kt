@@ -96,17 +96,19 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             // ---------- 默认翻译引擎 ----------
             SectionTitle("默认翻译引擎")
-            PickerRow(
-                selected = defaultEngineId == "google",
-                label = "Google 翻译（网页接口，免配置）"
-            ) { vm.setDefaultEngine("google") }
-            configs.forEach { config ->
-                PickerRow(
-                    selected = defaultEngineId == "ai:${config.id}",
-                    label = "AI · ${config.name}"
-                ) { vm.setDefaultEngine("ai:${config.id}") }
+            if (configs.isEmpty()) {
+                HintText("尚未配置 AI 服务。在下方「AI 服务配置」添加后即自动可用为翻译引擎（未选默认时使用第一个配置）。")
+            } else {
+                configs.forEach { config ->
+                    PickerRow(
+                        selected = defaultEngineId == "ai:${config.id}",
+                        label = "AI · ${config.name}"
+                    ) { vm.setDefaultEngine("ai:${config.id}") }
+                }
+                if (defaultEngineId.isBlank()) {
+                    HintText("未选择默认引擎：将使用第一个配置。")
+                }
             }
-            HintText("Google 走网页接口（非官方），可能失效或受网络环境影响；AI 服务请先在下方配置。")
 
             // ---------- AI 服务配置 ----------
             SectionTitle("AI 服务配置")
@@ -212,7 +214,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             SectionTitle("关于")
             HintText("译报 v1.0（Debug 构建）· 包名 rss.reader.translation.ricky")
             HintText("开源协议 GPL-3.0。交互设计参考 Feeder（spacecowboy）与 Capy Reader（jocmp），二者均为 GPL-3.0 开源项目。")
-            HintText("翻译引擎：Google 网页接口（非官方，可能失效）+ 用户自配置 AI 服务（Chat Completions / Responses / Messages 三协议）。")
+            HintText("翻译引擎：用户自配置 AI 服务（Chat Completions / Responses / Messages 三协议）。无预设模板，Key 仅保存在本机。")
             HintText("内置订阅源：BBC News、卫报国际版、RFA 英语，可随时删除、新增、修改。")
             HintText("本应用仅供个人学习使用。")
             Spacer(Modifier.height(40.dp))
@@ -301,17 +303,14 @@ private fun AiConfigDialog(
     var model by remember { mutableStateOf(initial?.model.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    val isGoogleV2 = protocol == AiTranslateEngine.PROTOCOL_GOOGLE_V2
-    val placeholderUrl = when {
-        isGoogleV2 -> "可留空，默认使用 Google 官方地址"
-        protocol == AiTranslateEngine.PROTOCOL_RESPONSES -> "https://api.openai.com/v1"
-        protocol == AiTranslateEngine.PROTOCOL_MESSAGES -> "https://api.anthropic.com/v1"
+    val placeholderUrl = when (protocol) {
+        AiTranslateEngine.PROTOCOL_RESPONSES -> "https://api.openai.com/v1"
+        AiTranslateEngine.PROTOCOL_MESSAGES -> "https://api.anthropic.com/v1"
         else -> "https://api.deepseek.com/v1"
     }
-    val placeholderModel = when {
-        isGoogleV2 -> "不需要，可留空"
-        protocol == AiTranslateEngine.PROTOCOL_RESPONSES -> "gpt-4o-mini"
-        protocol == AiTranslateEngine.PROTOCOL_MESSAGES -> "claude-3-5-haiku-20241022"
+    val placeholderModel = when (protocol) {
+        AiTranslateEngine.PROTOCOL_RESPONSES -> "gpt-4o-mini"
+        AiTranslateEngine.PROTOCOL_MESSAGES -> "claude-3-5-haiku-20241022"
         else -> "deepseek-chat"
     }
 
@@ -346,11 +345,7 @@ private fun AiConfigDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    if (isGoogleV2) {
-                        "Google 官方接口可留空 Base URL。"
-                    } else {
-                        "OpenAI 兼容服务填到 /v1 为止，App 自动追加接口路径。"
-                    },
+                    "OpenAI 兼容服务填到 /v1 为止，App 自动追加接口路径。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
@@ -359,9 +354,7 @@ private fun AiConfigDialog(
                     value = apiKey,
                     onValueChange = { apiKey = it },
                     label = { Text("API Key") },
-                    placeholder = {
-                        Text(if (isGoogleV2) "AIza… 开头的 Google API Key" else "仅保存在本机")
-                    },
+                    placeholder = { Text("仅保存在本机") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 )
@@ -373,16 +366,6 @@ private fun AiConfigDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 )
-                if (isGoogleV2) {
-                    Text(
-                        "获取 Key：Google Cloud Console → 创建项目 → 启用「Cloud Translation API」" +
-                            "→ 凭据 → 创建 API 密钥。每月前 50 万字符免费。" +
-                            "官方接口不限流、更稳定，但同样需要能访问 Google 的网络。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp)
-                    )
-                }
                 error?.let {
                     Text(
                         it,

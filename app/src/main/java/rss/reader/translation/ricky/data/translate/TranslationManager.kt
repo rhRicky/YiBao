@@ -21,11 +21,17 @@ class TranslationManager(private val db: AppDatabase, private val http: OkHttpCl
     private val paragraphDao = db.paragraphDao()
     private val cacheDao = db.translationCacheDao()
     private val aiConfigDao = db.aiConfigDao()
-    private val googleEngine = GoogleTranslateEngine(http)
 
+    /**
+     * 解析引擎。engineId 为空（未设置默认）时回退到第一个 AI 配置，
+     * 保证"添加配置即可翻译"，无需先去设置里显式选默认。
+     */
     suspend fun resolveEngine(engineId: String): TranslateEngine? {
-        if (engineId == "google") return googleEngine
-        val configId = engineId.removePrefix("ai:").toLongOrNull() ?: return null
+        val target = engineId.ifBlank {
+            val first = aiConfigDao.getAll().firstOrNull() ?: return null
+            "ai:${first.id}"
+        }
+        val configId = target.removePrefix("ai:").toLongOrNull() ?: return null
         val config = aiConfigDao.getById(configId) ?: return null
         return AiTranslateEngine(config, http)
     }

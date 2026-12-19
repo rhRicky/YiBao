@@ -33,7 +33,7 @@ class ReaderViewModel(private val articleId: Long) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val defaultEngineId: StateFlow<String> = prefs.defaultEngineId
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "google")
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
     val aiConfigs: StateFlow<List<AiConfigEntity>> = db.aiConfigDao().observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -117,7 +117,7 @@ class ReaderViewModel(private val articleId: Long) : ViewModel() {
             val manager = ServiceLocator.translationManager
             val engine = manager.resolveEngine(engineId)
             if (engine == null) {
-                _message.value = "翻译引擎不可用，请先到「设置」检查配置"
+                _message.value = "暂无可用翻译引擎：请到「设置 → AI 服务配置」添加 AI 服务"
             } else {
                 val pending = manager.pendingFor(articleId)
                 if (pending.isEmpty()) {
@@ -139,7 +139,7 @@ class ReaderViewModel(private val articleId: Long) : ViewModel() {
             val manager = ServiceLocator.translationManager
             val engine = manager.resolveEngine(engineId)
             if (engine == null) {
-                _message.value = "翻译引擎不可用，请先到「设置」检查配置"
+                _message.value = "暂无可用翻译引擎：请到「设置 → AI 服务配置」添加 AI 服务"
             } else {
                 manager.translateSingle(engine, paragraph)
                     .onFailure { e -> _message.value = "该段翻译失败：${e.message}" }

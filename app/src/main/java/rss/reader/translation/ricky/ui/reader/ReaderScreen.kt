@@ -75,8 +75,9 @@ fun ReaderScreen(
     val engineLabel = remember(vm.engineOverride, defaultEngineId, aiConfigs) {
         val id = vm.engineOverride ?: defaultEngineId
         val name = when {
-            id == "google" -> "Google"
             id.startsWith("ai:") -> aiConfigs.find { "ai:${it.id}" == id }?.name ?: "AI"
+            id.isBlank() && aiConfigs.isNotEmpty() -> aiConfigs.first().name
+            id.isBlank() -> "未配置"
             else -> "默认"
         }
         "引擎 · $name ▾"
@@ -330,10 +331,10 @@ private fun EnginePickerDialog(
     onDismiss: () -> Unit
 ) {
     val defaultLabel = remember(defaultEngineId, configs) {
-        if (defaultEngineId == "google") {
-            "Google 翻译"
+        if (defaultEngineId.isNotBlank()) {
+            configs.find { "ai:${it.id}" == defaultEngineId }?.name ?: "AI"
         } else {
-            configs.find { "ai:${it.id}" == defaultEngineId }?.name ?: "Google 翻译"
+            configs.firstOrNull()?.name ?: "未配置"
         }
     }
     AlertDialog(
@@ -345,10 +346,6 @@ private fun EnginePickerDialog(
                     selected = current == null,
                     label = "跟随全局默认（$defaultLabel）"
                 ) { onPick(null) }
-                PickerRow(
-                    selected = current == "google",
-                    label = "Google 翻译（网页接口，免配置）"
-                ) { onPick("google") }
                 configs.forEach { config ->
                     PickerRow(
                         selected = current == "ai:${config.id}",
