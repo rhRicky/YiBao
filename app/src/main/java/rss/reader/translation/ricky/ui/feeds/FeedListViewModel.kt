@@ -54,10 +54,6 @@ class FeedListViewModel : ViewModel() {
         }
     }
 
-    fun deleteFeed(feedId: Long) {
-        viewModelScope.launch { repo.deleteFeed(feedId) }
-    }
-
     /** 清理所有文章（订阅与译文缓存保留）。 */
     fun clearAllArticles() {
         if (_busy.value) return
@@ -83,20 +79,4 @@ class FeedListViewModel : ViewModel() {
         }
     }
 
-    fun addFeed(url: String, onDone: (Boolean) -> Unit) {
-        viewModelScope.launch {
-            _busy.value = true
-            runCatching { repo.addFeedByUrl(url) }
-                .onSuccess { feed ->
-                    _message.value = "已订阅「${feed.title}」，正在拉取文章…"
-                    runCatching { repo.refreshFeed(feed) }
-                    onDone(true)
-                }
-                .onFailure { e ->
-                    _message.value = "订阅失败：${e.message}"
-                    onDone(false)
-                }
-            _busy.value = false
-        }
-    }
 }

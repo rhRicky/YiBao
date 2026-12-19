@@ -145,6 +145,23 @@ class FeedRepository(private val db: AppDatabase, http: OkHttpClient) {
         return articleDao.clearAll()
     }
 
+    /**
+     * 上移(-1)/下移(+1)订阅源：按当前展示顺序交换位置后，
+     * 将 sortOrder 重排为 0..n-1 持久化。首页按 ORDER BY sortOrder 查询，即时生效；
+     * 重排同时消除了新增源（sortOrder 默认 0）与种子源的排序冲突。
+     */
+    suspend fun moveFeed(feedId: Long, delta: Int) {
+        val list = feedDao.getAll().toMutableList()
+        val idx = list.indexOfFirst { it.id == feedId }
+        val target = idx + delta
+        if (idx < 0 || target < 0 || target >= list.size) return
+        val moved = list.removeAt(idx)
+        list.add(target, moved)
+        list.forEachIndexed { i, f ->
+            if (f.sortOrder != i) feedDao.update(f.copy(sortOrder = i))
+        }
+    }
+
     /** 仅在用户显式点击"恢复默认订阅"时调用：只补齐缺失的内置源。 */
     suspend fun restoreDefaults(): Int {
         var restored = 0

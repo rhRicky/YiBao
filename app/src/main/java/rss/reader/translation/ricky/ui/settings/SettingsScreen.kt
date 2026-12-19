@@ -59,6 +59,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     var editingConfig by remember { mutableStateOf<AiConfigEntity?>(null) }
     var feedToEdit by remember { mutableStateOf<FeedWithUnread?>(null) }
     var feedToDelete by remember { mutableStateOf<FeedWithUnread?>(null) }
+    var showAddFeedDialog by remember { mutableStateOf(false) }
 
     var showImportDialog by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
@@ -168,9 +169,10 @@ fun SettingsScreen(onBack: () -> Unit) {
                     .padding(8.dp)
             ) { Text("＋ 添加 AI 配置") }
 
-            // ---------- 订阅源管理 ----------
+            // ---------- 订阅源管理（首页只读；增删改与排序集中在这里） ----------
             SectionTitle("订阅源管理")
-            feeds.forEach { fw ->
+            HintText("新增、删除、编辑、排序都在本页进行，排序即时应用到首页。")
+            feeds.forEachIndexed { index, fw ->
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -193,6 +195,14 @@ fun SettingsScreen(onBack: () -> Unit) {
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                    TextButton(
+                        onClick = { vm.moveFeed(fw.feed.id, -1) },
+                        enabled = index > 0 && !busy
+                    ) { Text("↑") }
+                    TextButton(
+                        onClick = { vm.moveFeed(fw.feed.id, 1) },
+                        enabled = index < feeds.size - 1 && !busy
+                    ) { Text("↓") }
                     TextButton(onClick = { feedToEdit = fw }) { Text("编辑") }
                     TextButton(onClick = { feedToDelete = fw }) {
                         Text("删除", color = MaterialTheme.colorScheme.error)
@@ -201,7 +211,10 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Hairline()
             }
             Row(Modifier.fillMaxWidth()) {
+                TextButton(onClick = { showAddFeedDialog = true }) { Text("＋ 添加订阅") }
                 TextButton(onClick = vm::restoreDefaults) { Text("恢复默认订阅") }
+            }
+            Row(Modifier.fillMaxWidth()) {
                 TextButton(onClick = {
                     if (feeds.isEmpty()) {
                         scope.launch { snackbarHostState.showSnackbar("暂无可复制的订阅") }
@@ -308,6 +321,59 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
         )
     }
+
+    if (showAddFeedDialog) {
+        AddFeedDialog(
+            busy = busy,
+            onDismiss = { showAddFeedDialog = false },
+            onConfirm = { url ->
+                vm.addFeed(url) { ok -> if (ok) showAddFeedDialog = false }
+            }
+        )
+    }
+}
+
+/** 添加订阅（从首页迁移而来，设置页为唯一管理入口）。 */
+@Composable
+private fun AddFeedDialog(
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var url by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("添加订阅") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    label = { Text("Feed 地址") },
+                    placeholder = { Text("https://example.com/feed.xml") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "支持 RSS 2.0 / Atom / JSON Feed。访问境外源请确保网络可用。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(url.trim()) },
+                enabled = url.isNotBlank() && !busy
+            ) {
+                Text(if (busy) "订阅中…" else "添加")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text("取消") }
+        }
+    )
 }
 
 /** 批量导入订阅链接：粘贴文本，按行/分号/空白切分后逐个添加。 */

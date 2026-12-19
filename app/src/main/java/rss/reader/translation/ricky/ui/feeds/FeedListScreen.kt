@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -35,7 +34,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import rss.reader.translation.ricky.data.db.FeedWithUnread
 import rss.reader.translation.ricky.ui.components.Hairline
 
 /** 首页：订阅栏目列表（报纸"版面"风格）。 */
@@ -51,8 +49,7 @@ fun FeedListScreen(
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var showAddDialog by remember { mutableStateOf(false) }
-    var feedToDelete by remember { mutableStateOf<FeedWithUnread?>(null) }
+    // 首页对订阅源只读：增删改与排序集中在设置页
     var showClearDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(message) {
@@ -112,50 +109,12 @@ fun FeedListScreen(
                             if (isEmpty()) append("暂无文章")
                         },
                         unread = fw.unread,
-                        onClick = { onOpenFeed(fw.feed.id) },
-                        onDelete = { feedToDelete = fw }
+                        onClick = { onOpenFeed(fw.feed.id) }
                     )
                     Hairline()
                 }
-                item {
-                    TextButton(
-                        onClick = { showAddDialog = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp)
-                    ) {
-                        Text("＋ 添加订阅")
-                    }
-                }
             }
         }
-    }
-
-    if (showAddDialog) {
-        AddFeedDialog(
-            busy = busy,
-            onDismiss = { showAddDialog = false },
-            onConfirm = { url ->
-                vm.addFeed(url) { ok -> if (ok) showAddDialog = false }
-            }
-        )
-    }
-
-    feedToDelete?.let { fw ->
-        AlertDialog(
-            onDismissRequest = { feedToDelete = null },
-            title = { Text("删除订阅") },
-            text = { Text("确定删除「${fw.feed.title}」及其全部文章？此操作不可恢复。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.deleteFeed(fw.feed.id)
-                    feedToDelete = null
-                }) { Text("删除") }
-            },
-            dismissButton = {
-                TextButton(onClick = { feedToDelete = null }) { Text("取消") }
-            }
-        )
     }
 
     if (showClearDialog) {
@@ -217,14 +176,13 @@ private fun FeedEntry(
     title: String,
     subtitle: String,
     unread: Int,
-    onClick: () -> Unit,
-    onDelete: () -> Unit
+    onClick: () -> Unit
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
@@ -235,13 +193,6 @@ private fun FeedEntry(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
-            )
-        }
-        TextButton(onClick = onDelete) {
-            Text(
-                "删除",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -278,44 +229,4 @@ private fun TitleWithBadge(
     }
 }
 
-@Composable
-private fun AddFeedDialog(
-    busy: Boolean,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var url by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("添加订阅") },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    label = { Text("Feed 地址") },
-                    placeholder = { Text("https://example.com/feed.xml") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(
-                    "支持 RSS 2.0 / Atom / JSON Feed。访问境外源请确保网络可用。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(url.trim()) },
-                enabled = url.isNotBlank() && !busy
-            ) {
-                Text(if (busy) "订阅中…" else "添加")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text("取消") }
-        }
-    )
-}
+

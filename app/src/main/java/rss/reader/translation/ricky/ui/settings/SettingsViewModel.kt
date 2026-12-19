@@ -78,6 +78,29 @@ class SettingsViewModel : ViewModel() {
         }
     }
 
+    /** 新增订阅（设置页专用入口；添加后立即拉取一次文章）。 */
+    fun addFeed(url: String, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            _busy.value = true
+            runCatching { repo.addFeedByUrl(url) }
+                .onSuccess { feed ->
+                    runCatching { repo.refreshFeed(feed) }
+                    _message.value = "已订阅「${feed.title}」"
+                    onDone(true)
+                }
+                .onFailure { e ->
+                    _message.value = "订阅失败：${e.message}"
+                    onDone(false)
+                }
+            _busy.value = false
+        }
+    }
+
+    /** 上移(-1)/下移(+1)订阅源；新顺序持久化到 sortOrder，首页即时生效。 */
+    fun moveFeed(feedId: Long, delta: Int) {
+        viewModelScope.launch { repo.moveFeed(feedId, delta) }
+    }
+
     fun restoreDefaults() {
         viewModelScope.launch {
             _busy.value = true
