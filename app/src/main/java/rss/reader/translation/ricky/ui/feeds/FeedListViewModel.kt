@@ -21,6 +21,11 @@ class FeedListViewModel : ViewModel() {
     val feeds: StateFlow<List<FeedWithUnread>> = repo.feeds
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** 全部文章总数（清理确认对话框与按钮可用性用）。 */
+    val totalArticles: StateFlow<Int> =
+        ServiceLocator.db.articleDao().observeTotalCount()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
@@ -51,6 +56,21 @@ class FeedListViewModel : ViewModel() {
 
     fun deleteFeed(feedId: Long) {
         viewModelScope.launch { repo.deleteFeed(feedId) }
+    }
+
+    /** 清理所有文章（订阅与译文缓存保留）。 */
+    fun clearAllArticles() {
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            val n = repo.clearAllArticles()
+            _message.value = if (n > 0) {
+                "已清理 $n 篇文章（订阅与译文缓存保留）"
+            } else {
+                "没有可清理的文章"
+            }
+            _busy.value = false
+        }
     }
 
     fun refreshAll() {

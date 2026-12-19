@@ -75,6 +75,13 @@ interface ArticleDao {
 
     @Query("SELECT COUNT(*) FROM articles WHERE isRead = 0")
     fun observeTotalUnread(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM articles")
+    fun observeTotalCount(): Flow<Int>
+
+    /** 清理全部文章，返回删除条数（段落需先行清空，见 ParagraphDao.clearAll）。 */
+    @Query("DELETE FROM articles")
+    suspend fun clearAll(): Int
 }
 
 @Dao
@@ -116,6 +123,10 @@ interface ParagraphDao {
 
     @Query("DELETE FROM paragraphs WHERE articleId = :articleId")
     suspend fun deleteByArticle(articleId: Long)
+
+    /** 清空全部段落（配合文章清理；translation_cache 译文缓存表不动）。 */
+    @Query("DELETE FROM paragraphs")
+    suspend fun clearAll()
 }
 
 @Dao

@@ -46,12 +46,14 @@ fun FeedListScreen(
 ) {
     val vm: FeedListViewModel = viewModel()
     val feeds by vm.feeds.collectAsStateWithLifecycle()
+    val totalArticles by vm.totalArticles.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showAddDialog by remember { mutableStateOf(false) }
     var feedToDelete by remember { mutableStateOf<FeedWithUnread?>(null) }
+    var showClearDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(message) {
         message?.let {
@@ -79,6 +81,12 @@ fun FeedListScreen(
                     Text(if (busy) "更新中…" else "刷新全部")
                 }
                 TextButton(onClick = onOpenSettings) { Text("设置") }
+                TextButton(
+                    onClick = { showClearDialog = true },
+                    enabled = !busy && totalArticles > 0
+                ) {
+                    Text("清理所有文章")
+                }
             }
             Hairline()
 
@@ -146,6 +154,29 @@ fun FeedListScreen(
             },
             dismissButton = {
                 TextButton(onClick = { feedToDelete = null }) { Text("取消") }
+            }
+        )
+    }
+
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            title = { Text("清理所有文章") },
+            text = {
+                Text(
+                    "确定删除全部 $totalArticles 篇文章？\n\n" +
+                        "订阅源保留；译文缓存保留（重新抓取后翻译零请求）。\n" +
+                        "此操作不可恢复。"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.clearAllArticles()
+                    showClearDialog = false
+                }) { Text("删除") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) { Text("取消") }
             }
         )
     }

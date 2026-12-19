@@ -15,6 +15,7 @@ class FeedRepository(private val db: AppDatabase, http: OkHttpClient) {
 
     private val feedDao = db.feedDao()
     private val articleDao = db.articleDao()
+    private val paragraphDao = db.paragraphDao()
     private val siteFetcher = SiteFetcher(http)
 
     val feeds: Flow<List<FeedWithUnread>> = feedDao.observeWithUnread()
@@ -133,6 +134,15 @@ class FeedRepository(private val db: AppDatabase, http: OkHttpClient) {
         val feed = feedDao.getById(feedId) ?: return
         articleDao.deleteByFeed(feedId)
         feedDao.delete(feed)
+    }
+
+    /**
+     * 清理全部文章（连带段落块）。订阅源与 translation_cache 保留——
+     * 重新抓取后旧文章翻译全部缓存命中，零请求。返回删除的文章数。
+     */
+    suspend fun clearAllArticles(): Int {
+        paragraphDao.clearAll()
+        return articleDao.clearAll()
     }
 
     /** 仅在用户显式点击"恢复默认订阅"时调用：只补齐缺失的内置源。 */

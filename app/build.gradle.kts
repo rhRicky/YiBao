@@ -13,8 +13,8 @@ android {
         applicationId = "rss.reader.translation.ricky"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     buildTypes {
@@ -40,6 +40,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true // 关于页显示 BuildConfig.VERSION_NAME，避免版本号手写漂移
     }
     packaging {
         resources {

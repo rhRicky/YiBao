@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import rss.reader.translation.ricky.BuildConfig
 import rss.reader.translation.ricky.data.db.AiConfigEntity
 import rss.reader.translation.ricky.data.db.FeedWithUnread
 import rss.reader.translation.ricky.data.translate.AiTranslateEngine
@@ -220,7 +221,7 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             // ---------- 关于 ----------
             SectionTitle("关于")
-            HintText("译报 v1.0（Debug 构建）· 包名 rss.reader.translation.ricky")
+            HintText("译报 v${BuildConfig.VERSION_NAME}（Debug 构建）· 包名 rss.reader.translation.ricky")
             HintText("开源协议 GPL-3.0。交互设计参考 Feeder（spacecowboy）与 Capy Reader（jocmp），二者均为 GPL-3.0 开源项目。")
             HintText("翻译引擎：用户自配置 AI 服务（Chat Completions / Responses / Messages 三协议）。无预设模板，Key 仅保存在本机。")
             HintText("内置订阅源：BBC News、卫报国际版、RFA 英语，可随时删除、新增、修改。")

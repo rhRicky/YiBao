@@ -3,7 +3,7 @@
 中文用户的"外文资讯简报"阅读器：**报纸风格排版 + 段落级翻译 + 翻译引擎自由切换**。
 
 - 包名 / applicationId：`rss.reader.translation.ricky`
-- 版本：v1.0（Debug）
+- 版本：v1.1（Debug）
 - 开源协议：GPL-3.0（Copyright (C) 2026 Ricky，全文见 [LICENSE](LICENSE)）
 - 交互设计参考：[Feeder](https://github.com/spacecowboy/Feeder) 与
   [Capy Reader](https://github.com/jocmp/capyreader)（均为 GPL-3.0 开源项目）
@@ -13,6 +13,7 @@
 - 内置 3 个英文订阅源（BBC News / 卫报国际版 / RFA 英语），可随时删除、新增、修改；
   只播种一次，删除后不自动恢复（设置页可手动恢复）
 - RSS 2.0 / Atom / JSON Feed 解析
+- 首页右上角一键「清理所有文章」（订阅与译文缓存保留，重抓后翻译零请求）
 - 订阅链接批量导入（粘贴即加）、一键复制全部订阅链接到剪贴板（备份/迁移）
 - 正文提取（Jsoup 启发式）+ 段落切割（p / 标题 / 列表 / 引用 / 代码 / 图片）
 - 文章图片按原位置内联显示：Coil 异步加载，**文字先渲染、图片渐进加载不阻塞 UI**；
