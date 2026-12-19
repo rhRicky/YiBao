@@ -1,0 +1,50 @@
+# 译报（RSS 段落翻译阅读器）
+
+中文用户的"外文资讯简报"阅读器：**报纸风格排版 + 段落级翻译 + 翻译引擎自由切换**。
+
+- 包名 / applicationId：`rss.reader.translation.ricky`
+- 版本：v1.0（Debug）
+- 开源协议：GPL-3.0
+- 交互设计参考：[Feeder](https://github.com/spacecowboy/Feeder) 与
+  [Capy Reader](https://github.com/jocmp/capyreader)（均为 GPL-3.0 开源项目）
+
+## 功能（v1.0）
+
+- 内置 3 个英文订阅源（BBC News / 卫报国际版 / RFA 英语），可随时删除、新增、修改；
+  只播种一次，删除后不自动恢复（设置页可手动恢复）
+- RSS 2.0 / Atom / JSON Feed 解析；OPML 导入导出
+- 正文提取（Jsoup 启发式）+ 段落切割（p / 标题 / 列表 / 引用 / 代码）
+- 翻译引擎（无预设模板，全部用户自配）：
+  - Google 翻译网页接口（免配置，非官方，可能失效）
+  - 自定义 AI：OpenAI **Chat Completions** / **Responses** / Anthropic **Messages** 三协议
+- 阅读模式：仅原文 / 上下对照 / 仅译文；整篇翻译 + 单段点击翻译 + 单段重试
+- 译文缓存（同段落二次阅读零成本）
+- Feed 抓取 **UA 回退链**：记住每源成功的 UA → 中性 UA → 浏览器 UA
+  （实测卫报 feed 对浏览器 UA 返回 403，必须回退）
+- 报纸风格 UI：纸白/墨黑/报头红、衬线正文、报头日期线；深浅色跟随系统
+- 界面语言与翻译目标语言固定简体中文；源语言自动检测、不限
+
+## 构建
+
+仅构建 Debug APK（按要求不构建 Release）：
+
+```bash
+# 依赖：JDK 17、Android SDK（platform 35 + build-tools 35.0.0）
+./gradlew assembleDebug
+# 产物：app/build/outputs/apk/debug/app-debug.apk
+```
+
+若无 wrapper，可用任意 Gradle 8.9+：`gradle assembleDebug`。
+SDK 路径通过 `local.properties` 的 `sdk.dir` 或 `ANDROID_HOME` 环境变量指定。
+
+## 技术栈
+
+Kotlin · Jetpack Compose (Material 3) · Room · DataStore · OkHttp · Jsoup ·
+Coroutines/Flow · KSP · minSdk 26 / targetSdk 35
+
+## 说明与免责
+
+- Google 翻译使用网页接口（非官方），随时可能失效或限流；
+- API Key 仅保存在本机 Room/DataStore，App 不内置任何 key；
+- 抓取原文仅供个人阅读，请勿用于全文再分发；
+- 本应用仅供个人学习使用。

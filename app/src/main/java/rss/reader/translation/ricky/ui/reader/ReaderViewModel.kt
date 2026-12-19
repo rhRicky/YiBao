@@ -1,0 +1,156 @@
+package rss.reader.translation.ricky.ui.reader
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import rss.reader.translation.ricky.core.ServiceLocator
+import rss.reader.translation.ricky.data.db.AiConfigEntity
+import rss.reader.translation.ricky.data.db.ParagraphEntity
+import rss.reader.translation.ricky.data.feed.FullTextFetcher
+
+enum class ReadMode { ORIGINAL, SIDE_BY_SIDE, TRANSLATED }
+
+class ReaderViewModel(private val articleId: Long) : ViewModel() {
+
+    private val db = ServiceLocator.db
+    private val prefs = ServiceLocator.prefs
+    private val articleDao = db.articleDao()
+    private val paragraphDao = db.paragraphDao()
+
+    val article = articleDao.observeById(articleId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val paragraphs: StateFlow<List<ParagraphEntity>> = paragraphDao.observeByArticle(articleId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val defaultEngineId: StateFlow<String> = prefs.defaultEngineId
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "google")
+
+    val aiConfigs: StateFlow<List<AiConfigEntity>> = db.aiConfigDao().observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** 阅读模式（快照状态，界面直接赋值；避免与手写 setter 的 JVM 签名冲突）。 */
+    var mode by mutableStateOf(ReadMode.SIDE_BY_SIDE)
+
+    /** 单篇引擎覆盖；null = 跟随全局默认。 */
+    var engineOverride by mutableStateOf<String?>(null)
+
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    private val _loadingBody = MutableStateFlow(false)
+    val loadingBody: StateFlow<Boolean> = _loadingBody.asStateFlow()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    fun consumeMessage() {
+        _message.value = null
+    }
+
+    init {
+        viewModelScope.launch {
+            articleDao.markRead(articleId)
+            if (paragraphDao.countFor(articleId) == 0) loadBody()
+        }
+    }
+
+    /** 首次打开：抓正文（feed 内容足够则直接用，否则抓网页）并切段入库。 */
+    private suspend fun loadBody() {
+        _loadingBody.value = true
+        val art = articleDao.getById(articleId)
+        if (art == null) {
+            _message.value = "文章不存在"
+            _loadingBody.value = false
+            return
+        }
+        val feed = db.feedDao().getById(art.feedId)
+        val fetcher = FullTextFetcher(ServiceLocator.http)
+        runCatching {
+            fetcher.paragraphsFor(
+                articleTitle = art.title,
+                link = art.link,
+                feedContent = art.contentHtml,
+                feedSummary = art.summaryHtml,
+                preferredUa = feed?.workingUa
+            )
+        }.onSuccess { inputs ->
+            if (inputs.isEmpty()) {
+                _message.value = "未能从该页面提取正文"
+            } else {
+                paragraphDao.insertAll(
+                    inputs.mapIndexed { index, input ->
+                        ParagraphEntity(
+                            articleId = articleId,
+                            idx = index,
+                            type = input.type,
+                            originalText = input.text
+                        )
+                    }
+                )
+                articleDao.markFullTextFetched(articleId)
+            }
+        }.onFailure { e ->
+            _message.value = "正文获取失败：${e.message}"
+        }
+        _loadingBody.value = false
+    }
+
+    fun retryLoadBody() {
+        viewModelScope.launch { loadBody() }
+    }
+
+    fun translateAll() {
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            val engineId = engineOverride ?: defaultEngineId.value
+            val manager = ServiceLocator.translationManager
+            val engine = manager.resolveEngine(engineId)
+            if (engine == null) {
+                _message.value = "翻译引擎不可用，请先到「设置」检查配置"
+            } else {
+                val pending = manager.pendingFor(articleId)
+                if (pending.isEmpty()) {
+                    _message.value = "没有待翻译的段落"
+                } else {
+                    val summary = manager.translateParagraphs(engine, pending)
+                    _message.value = summary.message + "（引擎：${engine.displayName}）"
+                }
+            }
+            _busy.value = false
+        }
+    }
+
+    fun translateOne(paragraph: ParagraphEntity) {
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            val engineId = engineOverride ?: defaultEngineId.value
+            val manager = ServiceLocator.translationManager
+            val engine = manager.resolveEngine(engineId)
+            if (engine == null) {
+                _message.value = "翻译引擎不可用，请先到「设置」检查配置"
+            } else {
+                manager.translateSingle(engine, paragraph)
+                    .onFailure { e -> _message.value = "该段翻译失败：${e.message}" }
+            }
+            _busy.value = false
+        }
+    }
+}
+
+class ReaderViewModelFactory(private val articleId: Long) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+        ReaderViewModel(articleId) as T
+}
