@@ -301,14 +301,17 @@ private fun AiConfigDialog(
     var model by remember { mutableStateOf(initial?.model.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    val placeholderUrl = when (protocol) {
-        AiTranslateEngine.PROTOCOL_RESPONSES -> "https://api.openai.com/v1"
-        AiTranslateEngine.PROTOCOL_MESSAGES -> "https://api.anthropic.com/v1"
+    val isGoogleV2 = protocol == AiTranslateEngine.PROTOCOL_GOOGLE_V2
+    val placeholderUrl = when {
+        isGoogleV2 -> "可留空，默认使用 Google 官方地址"
+        protocol == AiTranslateEngine.PROTOCOL_RESPONSES -> "https://api.openai.com/v1"
+        protocol == AiTranslateEngine.PROTOCOL_MESSAGES -> "https://api.anthropic.com/v1"
         else -> "https://api.deepseek.com/v1"
     }
-    val placeholderModel = when (protocol) {
-        AiTranslateEngine.PROTOCOL_RESPONSES -> "gpt-4o-mini"
-        AiTranslateEngine.PROTOCOL_MESSAGES -> "claude-3-5-haiku-20241022"
+    val placeholderModel = when {
+        isGoogleV2 -> "不需要，可留空"
+        protocol == AiTranslateEngine.PROTOCOL_RESPONSES -> "gpt-4o-mini"
+        protocol == AiTranslateEngine.PROTOCOL_MESSAGES -> "claude-3-5-haiku-20241022"
         else -> "deepseek-chat"
     }
 
@@ -343,7 +346,11 @@ private fun AiConfigDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    "OpenAI 兼容服务填到 /v1 为止，App 自动追加接口路径。",
+                    if (isGoogleV2) {
+                        "Google 官方接口可留空 Base URL。"
+                    } else {
+                        "OpenAI 兼容服务填到 /v1 为止，App 自动追加接口路径。"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
@@ -352,7 +359,9 @@ private fun AiConfigDialog(
                     value = apiKey,
                     onValueChange = { apiKey = it },
                     label = { Text("API Key") },
-                    placeholder = { Text("仅保存在本机") },
+                    placeholder = {
+                        Text(if (isGoogleV2) "AIza… 开头的 Google API Key" else "仅保存在本机")
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 )
@@ -364,6 +373,16 @@ private fun AiConfigDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 )
+                if (isGoogleV2) {
+                    Text(
+                        "获取 Key：Google Cloud Console → 创建项目 → 启用「Cloud Translation API」" +
+                            "→ 凭据 → 创建 API 密钥。每月前 50 万字符免费。" +
+                            "官方接口不限流、更稳定，但同样需要能访问 Google 的网络。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
                 error?.let {
                     Text(
                         it,
