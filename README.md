@@ -4,7 +4,7 @@
 
 - 包名 / applicationId：`rss.reader.translation.ricky`
 - 版本：v1.0（Debug）
-- 开源协议：GPL-3.0
+- 开源协议：GPL-3.0（Copyright (C) 2026 Ricky，全文见 [LICENSE](LICENSE)）
 - 交互设计参考：[Feeder](https://github.com/spacecowboy/Feeder) 与
   [Capy Reader](https://github.com/jocmp/capyreader)（均为 GPL-3.0 开源项目）
 
