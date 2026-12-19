@@ -100,6 +100,17 @@ interface ParagraphDao {
     @Query("UPDATE paragraphs SET translatedText = :text, translateFailed = 0 WHERE id = :id")
     suspend fun setTranslated(id: Long, text: String)
 
+    /** 收回单段译文（仅清段落上的译文；translation_cache 保留，再翻不重复请求）。 */
+    @Query("UPDATE paragraphs SET translatedText = NULL WHERE id = :id")
+    suspend fun clearTranslated(id: Long)
+
+    /** 收回整篇译文，返回收回段数（缓存同样保留）。 */
+    @Query(
+        "UPDATE paragraphs SET translatedText = NULL " +
+            "WHERE articleId = :articleId AND translatedText IS NOT NULL"
+    )
+    suspend fun clearAllForArticle(articleId: Long): Int
+
     @Query("UPDATE paragraphs SET translateFailed = 1 WHERE id = :id")
     suspend fun markFailed(id: Long)
 

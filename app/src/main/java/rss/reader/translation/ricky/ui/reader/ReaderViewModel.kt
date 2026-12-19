@@ -131,6 +131,32 @@ class ReaderViewModel(private val articleId: Long) : ViewModel() {
         }
     }
 
+    /**
+     * 段落左侧竖线开关：
+     * 已有译文 → 收回（缓存保留）；未翻译 → 翻译（缓存命中则秒回、不发请求）。
+     */
+    fun toggleParagraphTranslation(paragraph: ParagraphEntity) {
+        if (_busy.value) return
+        if (paragraph.translatedText != null) {
+            viewModelScope.launch { paragraphDao.clearTranslated(paragraph.id) }
+        } else {
+            translateOne(paragraph)
+        }
+    }
+
+    /** 一键收回本篇全部译文（译文缓存保留，再翻不重复请求）。 */
+    fun retractAllTranslations() {
+        if (_busy.value) return
+        viewModelScope.launch {
+            val n = paragraphDao.clearAllForArticle(articleId)
+            _message.value = if (n > 0) {
+                "已收回 $n 段译文（缓存保留，再翻不重复请求）"
+            } else {
+                "当前没有可收回的译文"
+            }
+        }
+    }
+
     fun translateOne(paragraph: ParagraphEntity) {
         if (_busy.value) return
         viewModelScope.launch {

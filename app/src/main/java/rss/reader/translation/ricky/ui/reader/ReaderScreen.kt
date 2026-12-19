@@ -10,12 +10,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -106,6 +111,9 @@ fun ReaderScreen(
                             vm.mode = ReadMode.TRANSLATED
                         }
                         Spacer(Modifier.weight(1f))
+                        TextButton(onClick = vm::retractAllTranslations, enabled = !busy) {
+                            Text("收回翻译")
+                        }
                         TextButton(onClick = vm::translateAll, enabled = !busy) {
                             Text(if (busy) "翻译中…" else "✦ 翻译全文")
                         }
@@ -206,7 +214,7 @@ fun ReaderScreen(
                             ParagraphBlock(
                                 paragraph = paragraph,
                                 mode = vm.mode,
-                                onTranslate = { vm.translateOne(paragraph) }
+                                onToggle = { vm.toggleParagraphTranslation(paragraph) }
                             )
                         }
                     }
@@ -244,14 +252,23 @@ private fun ModeButton(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+/**
+ * 段落块（报纸排版）：左侧一条粗竖线作为"翻译开关"。
+ * - 淡色线 = 未翻译，点按 → 翻译（译文缓存命中则秒回、不发请求）
+ * - 红色线 = 已有译文，点按 → 收回（缓存保留，再点不重复请求）
+ * - 代码段无线不翻译；原文模式下不显示线。
+ */
 @Composable
 private fun ParagraphBlock(
     paragraph: ParagraphEntity,
     mode: ReadMode,
-    onTranslate: () -> Unit
+    onToggle: () -> Unit
 ) {
     val isCode = paragraph.type == "CODE"
     val isHeading = paragraph.type == "HEADING"
+    val showTranslationZone = mode != ReadMode.ORIGINAL
+    val hasTranslation = paragraph.translatedText != null
+
     val originalStyle = when {
         isHeading -> MaterialTheme.typography.titleLarge
         isCode -> MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
@@ -263,60 +280,87 @@ private fun ParagraphBlock(
         else -> MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.SansSerif)
     }
 
-    Column(
+    Row(
         Modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Min)
             .padding(
-                start = 16.dp,
+                start = 10.dp,
                 end = 16.dp,
                 top = if (isHeading) 12.dp else 7.dp,
                 bottom = if (isHeading) 4.dp else 7.dp
             )
     ) {
-        if (mode != ReadMode.TRANSLATED) {
-            Text(
-                paragraph.originalText,
-                style = originalStyle,
-                color = MaterialTheme.colorScheme.onBackground
-            )
+        if (showTranslationZone && !isCode) {
+            // 翻译开关竖线（18dp 点击区，中央 4dp 粗线）
+            Box(
+                Modifier
+                    .width(18.dp)
+                    .fillMaxHeight()
+                    .clickable(onClick = onToggle),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier
+                        .width(4.dp)
+                        .fillMaxHeight(0.92f)
+                        .background(
+                            if (hasTranslation) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            },
+                            RoundedCornerShape(2.dp)
+                        )
+                )
+            }
+        } else {
+            // 等宽占位，保证正文左缘对齐
+            Box(Modifier.width(18.dp))
         }
-        if (mode != ReadMode.ORIGINAL) {
-            val translated = paragraph.translatedText
-            when {
-                translated != null -> Text(
-                    translated,
-                    style = translatedStyle,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
 
-                paragraph.translateFailed -> Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 4.dp)
-                ) {
-                    Text(
-                        "翻译失败",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(start = 10.dp)
+        ) {
+            if (mode != ReadMode.TRANSLATED) {
+                Text(
+                    paragraph.originalText,
+                    style = originalStyle,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            if (showTranslationZone) {
+                val translated = paragraph.translatedText
+                when {
+                    translated != null -> Text(
+                        translated,
+                        style = translatedStyle,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = 6.dp)
                     )
-                    TextButton(onClick = onTranslate) { Text("重试", style = MaterialTheme.typography.bodySmall) }
+
+                    paragraph.translateFailed -> Text(
+                        "翻译失败，点左侧竖线重试",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+
+                    isCode -> Text(
+                        "（代码段不翻译）",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+
+                    // 纯译文模式且未翻译：占位保证竖线可见、可点
+                    mode == ReadMode.TRANSLATED -> Spacer(Modifier.height(22.dp))
+
+                    // 未翻译：不再显示占位文字，淡色竖线即"点按翻译"的暗示
+                    else -> Unit
                 }
-
-                isCode -> Text(
-                    "（代码段不翻译）",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-
-                else -> Text(
-                    "⋯ 点击翻译此段",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(top = 4.dp)
-                        .clickable(onClick = onTranslate)
-                )
             }
         }
     }
