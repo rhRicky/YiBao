@@ -12,7 +12,8 @@
 
 - 内置 3 个英文订阅源（BBC News / 卫报国际版 / RFA 英语），可随时删除、新增、修改；
   只播种一次，删除后不自动恢复（设置页可手动恢复）
-- RSS 2.0 / Atom / JSON Feed 解析；OPML 导入导出
+- RSS 2.0 / Atom / JSON Feed 解析
+- 订阅链接批量导入（粘贴即加）、一键复制全部订阅链接到剪贴板（备份/迁移）
 - 正文提取（Jsoup 启发式）+ 段落切割（p / 标题 / 列表 / 引用 / 代码）
 - 翻译引擎（无预设模板，全部用户自配）：
   自定义 AI —— OpenAI **Chat Completions** / **Responses** / Anthropic **Messages** 三协议

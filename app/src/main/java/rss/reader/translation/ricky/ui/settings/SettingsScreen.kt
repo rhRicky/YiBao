@@ -2,8 +2,6 @@
 
 package rss.reader.translation.ricky.ui.settings
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,11 +25,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import rss.reader.translation.ricky.data.db.AiConfigEntity
@@ -41,7 +43,7 @@ import rss.reader.translation.ricky.ui.components.Hairline
 import rss.reader.translation.ricky.ui.components.PickerRow
 import rss.reader.translation.ricky.ui.components.SectionTitle
 
-/** 设置页：默认引擎 / AI 服务配置 / 订阅管理 / OPML / 关于。 */
+/** 设置页：默认引擎 / AI 服务配置 / 订阅管理（含链接批量导入与复制）/ 关于。 */
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
     val vm: SettingsViewModel = viewModel()
@@ -57,12 +59,9 @@ fun SettingsScreen(onBack: () -> Unit) {
     var feedToEdit by remember { mutableStateOf<FeedWithUnread?>(null) }
     var feedToDelete by remember { mutableStateOf<FeedWithUnread?>(null) }
 
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/xml")
-    ) { uri -> uri?.let { vm.exportOpml(it) } }
-    val importLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri -> uri?.let { vm.importOpml(it) } }
+    var showImportDialog by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(message) {
         message?.let {
@@ -202,12 +201,21 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth()) {
                 TextButton(onClick = vm::restoreDefaults) { Text("恢复默认订阅") }
-                TextButton(onClick = { exportLauncher.launch("译报订阅.opml") }) {
-                    Text("导出 OPML")
-                }
                 TextButton(onClick = {
-                    importLauncher.launch(arrayOf("application/xml", "text/xml", "*/*"))
-                }) { Text("导入 OPML") }
+                    if (feeds.isEmpty()) {
+                        scope.launch { snackbarHostState.showSnackbar("暂无可复制的订阅") }
+                    } else {
+                        clipboard.setText(
+                            AnnotatedString(feeds.joinToString("\n") { it.feed.url })
+                        )
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                "已复制 ${feeds.size} 条订阅链接到剪贴板"
+                            )
+                        }
+                    }
+                }) { Text("批量复制链接") }
+                TextButton(onClick = { showImportDialog = true }) { Text("导入链接") }
             }
 
             // ---------- 关于 ----------
@@ -288,6 +296,63 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
         )
     }
+
+    if (showImportDialog) {
+        ImportLinksDialog(
+            busy = busy,
+            onDismiss = { showImportDialog = false },
+            onConfirm = { text ->
+                showImportDialog = false
+                vm.importLinks(text)
+            }
+        )
+    }
+}
+
+/** 批量导入订阅链接：粘贴文本，按行/分号/空白切分后逐个添加。 */
+@Composable
+private fun ImportLinksDialog(
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("导入订阅链接") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("粘贴订阅链接") },
+                    placeholder = {
+                        Text("每行一个链接，例如：\nhttps://feeds.bbci.co.uk/news/rss.xml\nhttps://example.com/feed.xml")
+                    },
+                    minLines = 5,
+                    maxLines = 12,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "将逐个添加；已订阅的地址自动跳过，抓取失败的会跳过并在完成后提示原因。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(text) },
+                enabled = text.isNotBlank() && !busy
+            ) {
+                Text(if (busy) "添加中…" else "添加")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text("取消") }
+        }
+    )
 }
 
 @Composable

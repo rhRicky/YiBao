@@ -1,6 +1,5 @@
 package rss.reader.translation.ricky.ui.settings
 
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,7 +11,6 @@ import kotlinx.coroutines.launch
 import rss.reader.translation.ricky.core.ServiceLocator
 import rss.reader.translation.ricky.data.db.AiConfigEntity
 import rss.reader.translation.ricky.data.db.FeedWithUnread
-import rss.reader.translation.ricky.data.feed.Opml
 
 class SettingsViewModel : ViewModel() {
 
@@ -89,22 +87,40 @@ class SettingsViewModel : ViewModel() {
         }
     }
 
-    // ---------------- OPML ----------------
+    // ---------------- 订阅链接批量导入 ----------------
 
-    fun exportOpml(uri: Uri) {
-        viewModelScope.launch {
-            val ok = Opml.export(ServiceLocator.appContext, uri, db.feedDao().getAll())
-            _message.value = if (ok) "导出成功" else "导出失败"
-        }
-    }
-
-    fun importOpml(uri: Uri) {
+    /**
+     * 批量导入订阅链接：按换行/分号/空白切分，逐个添加。
+     * 已订阅的地址视为成功（addFeedByUrl 幂等）；失败聚合展示前 2 条原因。
+     */
+    fun importLinks(raw: String) {
         viewModelScope.launch {
             _busy.value = true
-            runCatching {
-                Opml.import(ServiceLocator.appContext, uri) { url -> repo.addFeedByUrl(url) }
-            }.onSuccess { added -> _message.value = "导入完成：成功添加 $added 个订阅" }
-                .onFailure { _message.value = "导入失败：${it.message}" }
+            val urls = raw.split(Regex("[;\\s]+"))
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
+            if (urls.isEmpty()) {
+                _message.value = "未发现有效链接"
+            } else {
+                var ok = 0
+                val failures = mutableListOf<String>()
+                for (url in urls) {
+                    runCatching { repo.addFeedByUrl(url) }
+                        .onSuccess { ok++ }
+                        .onFailure { e ->
+                            failures.add("${url.take(56)} → ${e.message ?: "失败"}")
+                        }
+                }
+                _message.value = buildString {
+                    append("导入完成：成功 $ok 个")
+                    if (failures.isNotEmpty()) {
+                        append("，失败 ${failures.size} 个：")
+                        failures.take(2).forEach { append("\n· $it") }
+                        if (failures.size > 2) append("\n…另有 ${failures.size - 2} 个")
+                    }
+                }
+            }
             _busy.value = false
         }
     }
