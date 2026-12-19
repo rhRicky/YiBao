@@ -118,7 +118,8 @@ class FeedRepository(private val db: AppDatabase, http: OkHttpClient) {
                         summaryHtml = item.summaryHtml,
                         contentHtml = item.contentHtml,
                         publishedAt = item.publishedAt,
-                        fetchedAt = now
+                        fetchedAt = now,
+                        imageUrl = item.imageUrl
                     )
                 )
                 added++

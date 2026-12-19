@@ -16,6 +16,7 @@ import rss.reader.translation.ricky.core.ServiceLocator
 import rss.reader.translation.ricky.data.db.AiConfigEntity
 import rss.reader.translation.ricky.data.db.ParagraphEntity
 import rss.reader.translation.ricky.data.feed.FullTextFetcher
+import rss.reader.translation.ricky.data.feed.ParagraphInput
 
 enum class ReadMode { ORIGINAL, SIDE_BY_SIDE, TRANSLATED }
 
@@ -84,11 +85,17 @@ class ReaderViewModel(private val articleId: Long) : ViewModel() {
                 preferredUa = feed?.workingUa
             )
         }.onSuccess { inputs ->
-            if (inputs.isEmpty()) {
+            // feed 级缩略图兜底：正文没有内联图时，把 media:thumbnail 补为第一个图片块
+            val finalInputs = when {
+                inputs.none { it.type == "IMAGE" } && !art.imageUrl.isNullOrBlank() ->
+                    listOf(ParagraphInput("IMAGE", art.imageUrl)) + inputs
+                else -> inputs
+            }
+            if (finalInputs.isEmpty()) {
                 _message.value = "未能从该页面提取正文"
             } else {
                 paragraphDao.insertAll(
-                    inputs.mapIndexed { index, input ->
+                    finalInputs.mapIndexed { index, input ->
                         ParagraphEntity(
                             articleId = articleId,
                             idx = index,
@@ -107,6 +114,18 @@ class ReaderViewModel(private val articleId: Long) : ViewModel() {
 
     fun retryLoadBody() {
         viewModelScope.launch { loadBody() }
+    }
+
+    /**
+     * 重载正文：重新抓取并切段（用于旧文章补图片块等）。
+     * 段落译文会重置，但 translation_cache 保留——再点翻译全部走缓存，零请求。
+     */
+    fun reloadBody() {
+        if (_busy.value || _loadingBody.value) return
+        viewModelScope.launch {
+            paragraphDao.deleteByArticle(articleId)
+            loadBody()
+        }
     }
 
     fun translateAll() {

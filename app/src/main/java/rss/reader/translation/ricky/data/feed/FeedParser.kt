@@ -47,7 +47,8 @@ object FeedParser {
                         contentHtml = encoded ?: desc,
                         publishedAt = DateUtil.parse(
                             el.firstText("pubDate").ifBlank { el.firstText("date") }.orNullIfBlank()
-                        )
+                        ),
+                        imageUrl = el.rssItemImageUrl()
                     )
                 }.getOrNull()
             }
@@ -83,7 +84,8 @@ object FeedParser {
                         contentHtml = content ?: summary,
                         publishedAt = DateUtil.parse(
                             el.firstText("published").ifBlank { el.firstText("updated") }.orNullIfBlank()
-                        )
+                        ),
+                        imageUrl = el.atomEntryImageUrl()
                     )
                 }.getOrNull()
             }
@@ -143,4 +145,33 @@ object FeedParser {
         getElementsByTag(tag).firstOrNull()?.text()?.trim().orEmpty()
 
     private fun String?.orNullIfBlank(): String? = this?.trim()?.ifEmpty { null }
+
+    /** RSS item 级图片：media:thumbnail → media:content(图片) → enclosure(图片)。 */
+    private fun Element.rssItemImageUrl(): String? {
+        getElementsByTag("media:thumbnail").firstOrNull()
+            ?.attr("url")?.takeIf { it.isNotBlank() }?.let { return it }
+        getElementsByTag("media:content").firstOrNull()?.let { c ->
+            val type = c.attr("type")
+            if (type.isBlank() || type.startsWith("image/")) {
+                c.attr("url").takeIf { it.isNotBlank() }?.let { return it }
+            }
+        }
+        getElementsByTag("enclosure").firstOrNull()?.let { e ->
+            if (e.attr("type").startsWith("image/")) {
+                e.attr("url").takeIf { it.isNotBlank() }?.let { return it }
+            }
+        }
+        return null
+    }
+
+    // Atom entry 级图片：media:thumbnail → link[rel=enclosure]（图片类型）
+    // 注意：此处不能用 KDoc——注释文本里的 "image/*" 含 /* 会触发 Kotlin 块注释嵌套
+    private fun Element.atomEntryImageUrl(): String? {
+        getElementsByTag("media:thumbnail").firstOrNull()
+            ?.attr("url")?.takeIf { it.isNotBlank() }?.let { return it }
+        getElementsByTag("link").firstOrNull {
+            it.attr("rel") == "enclosure" && it.attr("type").startsWith("image/")
+        }?.attr("href")?.takeIf { it.isNotBlank() }?.let { return it }
+        return null
+    }
 }

@@ -15,5 +15,7 @@ data class FeedItem(
     val author: String?,
     val summaryHtml: String?,
     val contentHtml: String?,
-    val publishedAt: Long
+    val publishedAt: Long,
+    /** feed 级图片（media:thumbnail / media:content / enclosure 图片类型）。 */
+    val imageUrl: String? = null
 )

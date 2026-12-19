@@ -84,7 +84,7 @@ interface ParagraphDao {
 
     @Query(
         "SELECT * FROM paragraphs WHERE articleId = :articleId AND translatedText IS NULL " +
-            "AND translateFailed = 0 AND type != 'CODE' ORDER BY idx ASC"
+            "AND translateFailed = 0 AND type != 'CODE' AND type != 'IMAGE' ORDER BY idx ASC"
     )
     suspend fun getPending(articleId: Long): List<ParagraphEntity>
 

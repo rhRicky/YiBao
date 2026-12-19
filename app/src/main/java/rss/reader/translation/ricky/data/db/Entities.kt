@@ -35,7 +35,9 @@ data class ArticleEntity(
     val publishedAt: Long = 0,
     val fetchedAt: Long = 0,
     val isRead: Boolean = false,
-    val fullTextFetched: Boolean = false
+    val fullTextFetched: Boolean = false,
+    /** feed 级缩略图（media:thumbnail / enclosure 等）；正文无内联图时兜底展示。 */
+    val imageUrl: String? = null
 )
 
 /**
