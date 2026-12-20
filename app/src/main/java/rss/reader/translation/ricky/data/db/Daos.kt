@@ -136,6 +136,13 @@ interface TranslationCacheDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putAll(items: List<TranslationCacheEntity>)
+
+    @Query("SELECT COUNT(*) FROM translation_cache")
+    fun observeCount(): Flow<Int>
+
+    /** 清空全部译文缓存（配合"清理所有文章"）。 */
+    @Query("DELETE FROM translation_cache")
+    suspend fun clearAll()
 }
 
 @Dao

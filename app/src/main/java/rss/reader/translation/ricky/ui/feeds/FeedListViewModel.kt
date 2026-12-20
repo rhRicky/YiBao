@@ -21,9 +21,14 @@ class FeedListViewModel : ViewModel() {
     val feeds: StateFlow<List<FeedWithUnread>> = repo.feeds
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** 全部文章总数（清理确认对话框与按钮可用性用）。 */
+    /** 全部文章总数（清理确认对话框用）。 */
     val totalArticles: StateFlow<Int> =
         ServiceLocator.db.articleDao().observeTotalCount()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /** 译文缓存条数：文章为 0 但缓存有残留时，清理按钮仍可用。 */
+    val cacheCount: StateFlow<Int> =
+        ServiceLocator.db.translationCacheDao().observeCount()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     private val _busy = MutableStateFlow(false)
@@ -54,16 +59,16 @@ class FeedListViewModel : ViewModel() {
         }
     }
 
-    /** 清理所有文章（订阅与译文缓存保留）。 */
-    fun clearAllArticles() {
+    /** 清理全部阅读数据：文章、段落、译文缓存；订阅源与 AI 配置保留。 */
+    fun clearAllReadingData() {
         if (_busy.value) return
         viewModelScope.launch {
             _busy.value = true
-            val n = repo.clearAllArticles()
+            val n = repo.clearAllReadingData()
             _message.value = if (n > 0) {
-                "已清理 $n 篇文章（订阅与译文缓存保留）"
+                "已清理 $n 篇文章及全部译文结果（订阅源与 AI 配置保留）"
             } else {
-                "没有可清理的文章"
+                "已清理全部译文结果（订阅源与 AI 配置保留）"
             }
             _busy.value = false
         }

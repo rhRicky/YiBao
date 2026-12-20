@@ -45,6 +45,7 @@ fun FeedListScreen(
     val vm: FeedListViewModel = viewModel()
     val feeds by vm.feeds.collectAsStateWithLifecycle()
     val totalArticles by vm.totalArticles.collectAsStateWithLifecycle()
+    val cacheCount by vm.cacheCount.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -80,7 +81,8 @@ fun FeedListScreen(
                 TextButton(onClick = onOpenSettings) { Text("设置") }
                 TextButton(
                     onClick = { showClearDialog = true },
-                    enabled = !busy && totalArticles > 0
+                    // 文章或译文缓存任一存在即可清理（覆盖"文章已清空但缓存残留"场景）
+                    enabled = !busy && (totalArticles > 0 || cacheCount > 0)
                 ) {
                     Text("清理所有文章")
                 }
@@ -123,14 +125,21 @@ fun FeedListScreen(
             title = { Text("清理所有文章") },
             text = {
                 Text(
-                    "确定删除全部 $totalArticles 篇文章？\n\n" +
-                        "订阅源保留；译文缓存保留（重新抓取后翻译零请求）。\n" +
-                        "此操作不可恢复。"
+                    if (totalArticles > 0) {
+                        "确定删除全部 $totalArticles 篇文章及所有翻译结果？\n\n" +
+                            "删除：文章、段落、译文缓存。\n" +
+                            "保留：订阅源、AI 配置。\n" +
+                            "此操作不可恢复。"
+                    } else {
+                        "确定删除所有翻译结果？\n\n" +
+                            "保留：订阅源、AI 配置。\n" +
+                            "此操作不可恢复。"
+                    }
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
-                    vm.clearAllArticles()
+                    vm.clearAllReadingData()
                     showClearDialog = false
                 }) { Text("删除") }
             },
