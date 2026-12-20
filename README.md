@@ -33,9 +33,13 @@
 - 报纸风格 UI：纸白/墨黑/报头红、衬线正文、报头日期线；深浅色跟随系统
 - 界面语言与翻译目标语言固定简体中文；源语言自动检测、不限
 
-## 构建
+## 提醒
 
-仅构建 Debug APK（按要求不构建 Release）：
+- 自备AI API密钥，本人推荐Agnes AI （一定要注册国际版！！！国内版要实名加乱七八糟验证）免费账号10RPM完全够用一分不花。
+- 涉政新闻不要用国内Ai服务，当心封号＋👮‍♂️喝茶一条龙，不听劝后果自负！！！
+- 免费翻墙软件下载：[OpenRung](https://github.com/openrung/openrung-mobile-app/releases/latest/download/openrung-android.apk)
+  
+## 构建
 
 ```bash
 # 依赖：JDK 17、Android SDK（platform 35 + build-tools 35.0.0）
